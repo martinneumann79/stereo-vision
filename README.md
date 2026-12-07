@@ -1,11 +1,11 @@
 # Stereo vision
 Stereo vision, including
-- [capture](docs/capture.md) (get images from the cameras)
-- [calibration](docs/calibrate.md) (calculate the asdf)
-- [rectify](docs/rectify.md) (asdf)
-- [disparity](docs/disparity.md) (asdf)
-- [depth map](docs/depth-map.md) (adf)
-- [point cloud](docs/point-cloud.md) (create 3D points from depth map)
+- [capture](docs/capture.md) (take synchronized image pairs from both cameras)
+- [calibration](docs/calibrate.md) (find each camera's intrinsics and lens distortion, and how the right camera is rotated and shifted relative to the left)
+- [rectify](docs/rectify.md) (undistort and warp both images so matching points lie on the same row)
+- [disparity](docs/disparity.md) (calculate the sideways shift of each pixel between the images)
+- [depth map](docs/depth-map.md) (convert disparity to depth, the distance along the camera's viewing direction)
+- [point cloud](docs/point-cloud.md) (turn each depth-map pixel into a 3D point using the intrinsics)
 
 The interesting parts are [physical setup](docs/physical-setup.md), [challenges](docs/challenges.md) and [findings](docs/findings.md).
 
