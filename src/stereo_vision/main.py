@@ -12,8 +12,14 @@ def main() -> None:
     )
     commands = parser.add_subparsers(dest="command")
 
-    capture_cmd = commands.add_parser("capture", help="Capture images for calibration.")
-    capture_cmd.add_argument("camera", choices=CAMERAS, help="stereo = both cameras")
+    capture_cmd = commands.add_parser(
+        "capture", help="Capture images for calibration, or of any scene."
+    )
+    capture_cmd.add_argument(
+        "camera",
+        choices=(*CAMERAS, "scene"),
+        help="stereo = both cameras, scene = both cameras, no chessboard needed",
+    )
     capture_cmd.set_defaults(func=capture)
 
     calibrate_cmd = commands.add_parser(
@@ -26,4 +32,8 @@ def main() -> None:
     if args.command is None:
         parser.print_help()
         return
-    args.func(args.camera)
+    try:
+        args.func(args.camera)
+    except (RuntimeError, OSError) as e:
+        # One line instead of a traceback, e.g. when a camera is not plugged in.
+        raise SystemExit(f"error: {e}") from e

@@ -1,7 +1,7 @@
 CLI := uv run stereo-vision
 
 .PHONY: run sync
-.PHONY: capture-left capture-right capture-stereo
+.PHONY: capture-left capture-right capture-stereo capture-scene
 .PHONY: calibrate-left calibrate-right calibrate-stereo
 
 sync:
@@ -19,6 +19,9 @@ capture-right:
 
 capture-stereo:
 	$(CLI) capture stereo
+
+capture-scene:
+	$(CLI) capture scene
 
 # Calibrate
 calibrate-left:

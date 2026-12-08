@@ -31,6 +31,12 @@ make capture-left
 make capture-right
 make capture-stereo
 ```
+A preview opens. SPACE saves (only if the chessboard is found), q quits. Details in [capture](docs/capture.md).
+
+Capture image pairs of any scene, with or without the chessboard, for the depth maps:
+```bash
+make capture-scene
+```
 
 ### Calibrate
 Use the image above to calibrate the left, right, and both cameras:
