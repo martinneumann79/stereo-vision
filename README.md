@@ -31,7 +31,7 @@ make capture-left
 make capture-right
 make capture-stereo
 ```
-A preview opens. SPACE saves (only if the chessboard is found), q quits. Details in [capture](docs/capture.md).
+How to capture good images for calibration is explain [here](docs/capture.md#take-good-image-for-calibration).
 
 Capture image pairs of any scene, with or without the chessboard, for the depth maps:
 ```bash
@@ -59,6 +59,6 @@ make calibrate-stereo
 ```bash
 ```
 
-### Visualize
+### Point cloud
 ```bash
 ```
