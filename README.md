@@ -45,6 +45,7 @@ make calibrate-left
 make calibrate-right
 make calibrate-stereo
 ```
+`calibrate-stereo` uses the results of `calibrate-left` and `calibrate-right`, so run those first.
 
 ### Rectify
 ```bash

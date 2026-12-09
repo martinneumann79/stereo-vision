@@ -8,13 +8,7 @@ import cv2 as cv
 import numpy as np
 from cv2.typing import MatLike
 
-from stereo_vision.cameras import (
-    camera_label,
-    open_camera,
-    read_frames,
-    time_offset,
-    video_mode,
-)
+from stereo_vision.cameras import open_camera, read_frames, time_offset, video_mode
 from stereo_vision.chessboard import PATTERN, find_corners
 from stereo_vision.images import (
     SCENE_DIR,
@@ -57,7 +51,6 @@ def capture(camera: str) -> None:
                     f"warning: the {side} camera keeps its default frame queue, "
                     "so its frames can lag"
                 )
-        labels = [camera_label(side) for side in sides]
         frames = read_frames(caps)
         sizes = [f"{frame.shape[1]}x{frame.shape[0]}" for frame in frames]
         if len(set(sizes)) > 1:
@@ -67,9 +60,9 @@ def capture(camera: str) -> None:
         size = sizes[0]
         # Continue the numbering, the same in both folders.
         index = max(next_image_index(d) for d in dirs)
-        window = " + ".join(labels)
-        for label, cap in zip(labels, caps):
-            print(f"{label}: {size} px, {video_mode(cap)}")
+        window = " + ".join(sides)
+        for side, cap in zip(sides, caps):
+            print(f"{side}: {size} px, {video_mode(cap)}")
         print("Saving to " + " and ".join(f"{d}/" for d in dirs))
         if scene:
             print("SPACE = save the pair, with or without the board, q / ESC = quit")
@@ -80,12 +73,12 @@ def capture(camera: str) -> None:
         while True:
             results = [find_corners(frame) for frame in frames]
             previews = []
-            for label, frame, (found, corners) in zip(labels, frames, results):
+            for side, frame, (found, corners) in zip(sides, frames, results):
                 preview = frame.copy()  # the saved frame stays clean
-                if found:
+                if corners is not None:
                     cv.drawChessboardCorners(preview, PATTERN, corners, found)
                 status, color = ("found", GREEN) if found else ("not found", RED)
-                draw_text(preview, f"{label}: {status}", 1, color)
+                draw_text(preview, f"{side}: {status}", 1, color)
                 previews.append(preview)
             preview = np.hstack(previews)
             draw_text(preview, f"saved: {saved} | {size} | {hint}, q quit")

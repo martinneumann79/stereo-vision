@@ -1,7 +1,5 @@
 """Open the left and right cameras and read frames from them."""
 
-from pathlib import Path
-
 import cv2 as cv
 from cv2.typing import MatLike
 
@@ -13,11 +11,6 @@ CAMERAS = {
 }
 FRAME_SIZE = (1280, 720)
 FPS = 30
-
-
-def camera_label(side: str) -> str:
-    """Return the camera and its current device, e.g. "left (/dev/video4)"."""
-    return f"{side} ({Path(CAMERAS[side]).resolve()})"
 
 
 def open_camera(side: str) -> cv.VideoCapture:
@@ -37,7 +30,7 @@ def open_camera(side: str) -> cv.VideoCapture:
         # but keep YUYV if MJPG would make the frames smaller.
         size = frame_size(cap)
         first = cap.get(cv.CAP_PROP_FOURCC)
-        cap.set(cv.CAP_PROP_FOURCC, cv.VideoWriter_fourcc(*"MJPG"))
+        cap.set(cv.CAP_PROP_FOURCC, cv.VideoWriter.fourcc(*"MJPG"))
         if frame_size(cap) != size:
             cap.set(cv.CAP_PROP_FOURCC, first)
         cap.set(cv.CAP_PROP_FPS, FPS)  # again: the format change set the old rate
