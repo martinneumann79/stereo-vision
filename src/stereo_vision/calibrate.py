@@ -10,7 +10,7 @@ import cv2 as cv
 import numpy as np
 
 from stereo_vision.chessboard import PATTERN, SQUARE_SIZE, find_corners
-from stereo_vision.images import SINGLE_DIR, STEREO_DIR, list_images
+from stereo_vision.images import SINGLE_DIR, STEREO_DIR, list_images, list_pairs
 
 SINGLE_CALIBRATION_FILE = "single_calibration.npz"
 STEREO_CALIBRATION_FILE = "stereo_calibration.npz"
@@ -54,12 +54,14 @@ def calibrate_camera(side: str) -> Path:
     )
 
     print("Re-projection error per image:")
+    errors = []
     for name, objp, corners, rvec, tvec in zip(
         names, objpoints, imgpoints, rvecs, tvecs
     ):
         projected, _ = cv.projectPoints(objp, rvec, tvec, mtx, dist)
         error = cv.norm(corners, projected.reshape(corners.shape), cv.NORM_L2SQR)
-        print(f"  {name}  {np.sqrt(error / len(corners)):.2f} px")
+        errors.append(np.sqrt(error / len(corners)))
+        print(f"  {name}  {errors[-1]:.2f} px")
     print(f"RMS re-projection error: {ret:.2f} px")
     print("Camera matrix (px):")
     print(np.array2string(mtx, precision=1, suppress_small=True))
@@ -67,7 +69,17 @@ def calibrate_camera(side: str) -> Path:
     print(np.array2string(dist.ravel(), precision=4))
 
     path = folder / SINGLE_CALIBRATION_FILE
-    np.savez(path, mtx=mtx, dist=dist, rvecs=rvecs, tvecs=tvecs, size=np.array(size))
+    np.savez(
+        path,
+        mtx=mtx,
+        dist=dist,
+        rvecs=rvecs,
+        tvecs=tvecs,
+        size=np.array(size),
+        rms=ret,
+        names=np.array(names),
+        errors=np.array(errors),
+    )
     return path
 
 
@@ -80,16 +92,11 @@ def calibrate_stereo() -> Path:
             f"The left camera was calibrated at {size[0]}x{size[1]}, "
             f"the right one at {size_r[0]}x{size_r[1]}."
         )
-    dir_l, dir_r = STEREO_DIR / "left", STEREO_DIR / "right"
-    pairs = list_images(dir_l)
+    pairs = list_pairs(STEREO_DIR)
     if not pairs:
-        raise RuntimeError(f"No images in {dir_l}/. Run `make capture-stereo` first.")
+        raise RuntimeError(f"No pairs in {STEREO_DIR}/. Run `make capture-stereo` first.")
     objpoints, imgpoints_l, imgpoints_r, names = [], [], [], []
-    for path_l in pairs:
-        path_r = dir_r / path_l.name
-        if not path_r.exists():
-            print(f"{path_l.name}: not in {dir_r}/, skipped")
-            continue
+    for path_l, path_r in pairs:
         found_l, corners_l = find_corners(read_image(path_l, size))
         found_r, corners_r = find_corners(read_image(path_r, size))
         if found_l and found_r:
@@ -134,6 +141,9 @@ def calibrate_stereo() -> Path:
         E=E,
         F=F,
         size=np.array(size),
+        rms=ret,
+        names=np.array(names),
+        errors=errors,
     )
     return path
 
@@ -146,6 +156,22 @@ def load_camera(side: str) -> tuple[np.ndarray, np.ndarray, tuple[int, int]]:
     with np.load(path) as X:
         width, height = (int(v) for v in X["size"])
         return X["mtx"], X["dist"], (width, height)
+
+
+def load_stereo() -> tuple[
+    np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray,
+    tuple[int, int],
+]:
+    """Return mtx_l, dist_l, mtx_r, dist_r, R, T and the size (width, height)."""
+    path = STEREO_DIR / STEREO_CALIBRATION_FILE
+    if not path.exists():
+        raise RuntimeError(f"{path} does not exist. Run `make calibrate-stereo` first.")
+    with np.load(path) as X:
+        width, height = (int(v) for v in X["size"])
+        return (
+            X["mtx_left"], X["dist_left"], X["mtx_right"], X["dist_right"],
+            X["R"], X["T"], (width, height),
+        )
 
 
 def board_points() -> np.ndarray:

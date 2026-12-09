@@ -48,6 +48,15 @@ make calibrate-stereo
 ```
 `calibrate-stereo` uses the results of `calibrate-left` and `calibrate-right`, so run those first.
 
+How to tell if a calibration is good: [calibration analysis](docs/calibration-analysis.md).
+
+### Analyze calibration
+```bash
+make analyze-calibration-left
+make analyze-calibration-right
+make analyze-calibration-stereo
+```
+
 ### Pose
 Show the pose of the chessboard (a 3D axis, or a cube) in the images of the left or right camera. It uses the results of `calibrate-left` and `calibrate-right`:
 ```bash
@@ -56,7 +65,10 @@ make pose-right
 ```
 
 ### Rectify
+Rectify the image pairs, so that matching points lie on the same row. `rectify-stereo` uses the chessboard pairs, `rectify-scene` the scene pairs. Both use the results of `calibrate-stereo`:
 ```bash
+make rectify-stereo
+make rectify-scene
 ```
 
 ### Disparity

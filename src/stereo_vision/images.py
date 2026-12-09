@@ -17,6 +17,19 @@ def list_images(folder: Path) -> list[Path]:
     return sorted(p for p in paths if p.stem.removeprefix("img_").isdecimal())
 
 
+def list_pairs(folder: Path) -> list[tuple[Path, Path]]:
+    """Return the (left, right) images with the same name in folder/left/ and right/."""
+    dir_r = folder / "right"
+    pairs = []
+    for path_l in list_images(folder / "left"):
+        path_r = dir_r / path_l.name
+        if path_r.exists():
+            pairs.append((path_l, path_r))
+        else:
+            print(f"{path_l.name}: not in {dir_r}/, skipped")
+    return pairs
+
+
 def next_image_index(folder: Path) -> int:
     """Return the next free image number in `folder`."""
     numbers = [int(p.stem.removeprefix("img_")) for p in list_images(folder)]
