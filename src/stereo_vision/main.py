@@ -2,6 +2,7 @@ import argparse
 
 from stereo_vision.calibrate import calibrate
 from stereo_vision.capture import capture
+from stereo_vision.pose import pose
 
 CAMERAS = ("left", "right", "stereo")
 
@@ -27,6 +28,12 @@ def main() -> None:
     )
     calibrate_cmd.add_argument("camera", choices=CAMERAS, help="stereo = both cameras")
     calibrate_cmd.set_defaults(func=calibrate)
+
+    pose_cmd = commands.add_parser(
+        "pose", help="Show the chessboard's pose (3D axis or cube) in captured images."
+    )
+    pose_cmd.add_argument("camera", choices=("left", "right"))
+    pose_cmd.set_defaults(func=pose)
 
     args = parser.parse_args()
     if args.command is None:

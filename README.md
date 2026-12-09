@@ -1,7 +1,8 @@
 # Stereo vision
 Stereo vision, including
 - [capture](docs/capture.md) (take synchronized image pairs from both cameras)
-- [calibration](docs/calibrate.md) (find each camera's intrinsics and lens distortion, and how the right camera is rotated and shifted relative to the left)
+- [calibrate](docs/calibrate.md) (find each camera's intrinsics and lens distortion, and how the right camera is rotated and shifted relative to the left)
+- [pose](docs/pose.md) (find where the chessboard is and how it is turned, and draw a 3D axis on it)
 - [rectify](docs/rectify.md) (undistort and warp both images so matching points lie on the same row)
 - [disparity](docs/disparity.md) (calculate the sideways shift of each pixel between the images)
 - [depth map](docs/depth-map.md) (convert disparity to depth, the distance along the camera's viewing direction)
@@ -46,6 +47,13 @@ make calibrate-right
 make calibrate-stereo
 ```
 `calibrate-stereo` uses the results of `calibrate-left` and `calibrate-right`, so run those first.
+
+### Pose
+Show the pose of the chessboard (a 3D axis, or a cube) in the images of the left or right camera. It uses the results of `calibrate-left` and `calibrate-right`:
+```bash
+make pose-left
+make pose-right
+```
 
 ### Rectify
 ```bash
