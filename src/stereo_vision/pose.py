@@ -8,17 +8,28 @@ import cv2 as cv
 import numpy as np
 from cv2.typing import MatLike
 
-from stereo_vision.calibrate import board_points, load_camera, read_image
+from stereo_vision.calibrate import board_points, load_camera_calibration, read_image
 from stereo_vision.chessboard import SQUARE_SIZE, find_corners
 from stereo_vision.images import SINGLE_DIR, list_images, save_frame
 
 # The tutorial's axis and cube, 3 squares long. Negative z points toward the camera.
 AXIS = np.array([[3, 0, 0], [0, 3, 0], [0, 0, -3]], np.float32) * SQUARE_SIZE
-CUBE = np.array(
-    [[0, 0, 0], [0, 3, 0], [3, 3, 0], [3, 0, 0],
-     [0, 0, -3], [0, 3, -3], [3, 3, -3], [3, 0, -3]],
-    np.float32,
-) * SQUARE_SIZE
+CUBE = (
+    np.array(
+        [
+            [0, 0, 0],
+            [0, 3, 0],
+            [3, 3, 0],
+            [3, 0, 0],
+            [0, 0, -3],
+            [0, 3, -3],
+            [3, 3, -3],
+            [3, 0, -3],
+        ],
+        np.float32,
+    )
+    * SQUARE_SIZE
+)
 BLUE, GREEN, RED = (255, 0, 0), (0, 255, 0), (0, 0, 255)  # BGR
 KEY_SAVE, KEY_CUBE = ord("s"), ord("c")
 KEYS_QUIT = (ord("q"), 27)  # 27 = ESC
@@ -26,7 +37,7 @@ KEYS_QUIT = (ord("q"), 27)  # 27 = ESC
 
 def pose(side: str) -> None:
     """Show each image of `side` with the board's pose: an axis, or a cube (c)."""
-    mtx, dist, size = load_camera(side)
+    mtx, dist, size, _, _ = load_camera_calibration(side)
     folder = SINGLE_DIR / side
     images = list_images(folder)
     if not images:

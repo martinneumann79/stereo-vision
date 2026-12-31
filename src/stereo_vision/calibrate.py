@@ -8,7 +8,9 @@ from pathlib import Path
 
 import cv2 as cv
 import numpy as np
+from cv2.typing import MatLike
 
+from stereo_vision.cameras import FRAME_SIZE
 from stereo_vision.chessboard import PATTERN, SQUARE_SIZE, find_corners
 from stereo_vision.images import SINGLE_DIR, STEREO_DIR, list_images, list_pairs
 
@@ -85,8 +87,8 @@ def calibrate_camera(side: str) -> Path:
 
 def calibrate_stereo() -> Path:
     """Find R and T from the left to the right camera, using the data/stereo/ pairs."""
-    mtx_l, dist_l, size = load_camera("left")
-    mtx_r, dist_r, size_r = load_camera("right")
+    mtx_l, dist_l, size, _, _ = load_camera_calibration("left")
+    mtx_r, dist_r, size_r, _, _ = load_camera_calibration("right")
     if size_r != size:
         raise RuntimeError(
             f"The left camera was calibrated at {size[0]}x{size[1]}, "
@@ -94,7 +96,9 @@ def calibrate_stereo() -> Path:
         )
     pairs = list_pairs(STEREO_DIR)
     if not pairs:
-        raise RuntimeError(f"No pairs in {STEREO_DIR}/. Run `make capture-stereo` first.")
+        raise RuntimeError(
+            f"No pairs in {STEREO_DIR}/. Run `make capture-stereo` first."
+        )
     objpoints, imgpoints_l, imgpoints_r, names = [], [], [], []
     for path_l, path_r in pairs:
         found_l, corners_l = find_corners(read_image(path_l, size))
@@ -107,15 +111,26 @@ def calibrate_stereo() -> Path:
         else:
             print(f"{path_l.name}: chessboard not found in both images, skipped")
     if not names:
-        raise RuntimeError(f"The chessboard was not found in any pair in {STEREO_DIR}/.")
+        raise RuntimeError(
+            f"The chessboard was not found in any pair in {STEREO_DIR}/."
+        )
     print(f"Chessboard found in both images of {len(names)} of {len(pairs)} pairs")
     if len(names) < MIN_IMAGES:
         print(f"warning: use at least {MIN_IMAGES} pairs, or the result is unreliable")
 
     # R and T are output only. perViewErrors=None also returns each pair's error.
     ret, _, _, _, _, R, T, E, F, errors = cv.stereoCalibrate(
-        objpoints, imgpoints_l, imgpoints_r, mtx_l, dist_l, mtx_r, dist_r, size,
-        np.zeros((3, 3)), np.zeros((3, 1)), perViewErrors=None,
+        objpoints,
+        imgpoints_l,
+        imgpoints_r,
+        mtx_l,
+        dist_l,
+        mtx_r,
+        dist_r,
+        size,
+        np.zeros((3, 3)),
+        np.zeros((3, 1)),
+        perViewErrors=None,
         flags=cv.CALIB_FIX_INTRINSIC,
     )
 
@@ -148,18 +163,27 @@ def calibrate_stereo() -> Path:
     return path
 
 
-def load_camera(side: str) -> tuple[np.ndarray, np.ndarray, tuple[int, int]]:
-    """Return mtx, dist and the image size (width, height) of one camera."""
+def load_camera_calibration(
+    side: str,
+) -> tuple[
+    np.ndarray, np.ndarray, tuple[int, int], np.ndarray, tuple[np.ndarray, np.ndarray]
+]:
+    """Return mtx, dist, image size (width, height), rms, names, errors of one camera."""
     path = SINGLE_DIR / side / SINGLE_CALIBRATION_FILE
     if not path.exists():
         raise RuntimeError(f"{path} does not exist. Run `make calibrate-{side}` first.")
     with np.load(path) as X:
         width, height = (int(v) for v in X["size"])
-        return X["mtx"], X["dist"], (width, height)
+        return X["mtx"], X["dist"], (width, height), X["rms"], (X["names"], X["errors"])
 
 
-def load_stereo() -> tuple[
-    np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray,
+def load_stereo_calibration() -> tuple[
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
     tuple[int, int],
 ]:
     """Return mtx_l, dist_l, mtx_r, dist_r, R, T and the size (width, height)."""
@@ -169,8 +193,13 @@ def load_stereo() -> tuple[
     with np.load(path) as X:
         width, height = (int(v) for v in X["size"])
         return (
-            X["mtx_left"], X["dist_left"], X["mtx_right"], X["dist_right"],
-            X["R"], X["T"], (width, height),
+            X["mtx_left"],
+            X["dist_left"],
+            X["mtx_right"],
+            X["dist_right"],
+            X["R"],
+            X["T"],
+            (width, height),
         )
 
 
@@ -180,6 +209,12 @@ def board_points() -> np.ndarray:
     objp = np.zeros((cols * rows, 3), np.float32)
     objp[:, :2] = np.mgrid[0:cols, 0:rows].T.reshape(-1, 2) * SQUARE_SIZE
     return objp
+
+
+def corners_in(paths: list[Path], size: tuple[int, int] = FRAME_SIZE) -> list[MatLike]:
+    """Return the corners of each image in which the chessboard is found."""
+    found = [find_corners(read_image(p, size))[1] for p in paths]
+    return [c for c in found if c is not None]
 
 
 def read_image(path: Path, size: tuple[int, int] | None = None) -> np.ndarray:

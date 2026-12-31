@@ -4,7 +4,7 @@ import cv2 as cv
 import numpy as np
 from cv2.typing import MatLike, Rect
 
-from stereo_vision.calibrate import load_stereo, read_image
+from stereo_vision.calibrate import load_stereo_calibration, read_image
 from stereo_vision.chessboard import find_corners
 from stereo_vision.images import SCENE_DIR, STEREO_DIR, list_pairs, save_frame
 
@@ -18,7 +18,7 @@ def rectify(pairs: str) -> None:
     paths = list_pairs(folder)
     if not paths:
         raise RuntimeError(f"No pairs in {folder}/. Run `make capture-{pairs}` first.")
-    mtx_l, dist_l, mtx_r, dist_r, R, T, size = load_stereo()
+    mtx_l, dist_l, mtx_r, dist_r, R, T, size = load_stereo_calibration()
     # Defaults: alpha=-1 keeps about the cameras' focal length, and the flag
     # STEREO_ZERO_DISPARITY gives both the same principal point.
     R1, R2, P1, P2, _, roi_l, roi_r = cv.stereoRectify(
