@@ -3,6 +3,7 @@ https://docs.opencv.org/5.1.0/dc/dbb/tutorial_py_calibration.html
 """
 
 import cv2 as cv
+import numpy as np
 from cv2.typing import MatLike
 
 PATTERN = (9, 6)  # inner corners (columns, rows) of OpenCV's pattern.png
@@ -20,9 +21,18 @@ def find_corners(img: MatLike) -> tuple[bool, MatLike | None]:
     found, corners = cv.findChessboardCorners(gray, PATTERN, None, FLAGS)
     if not found:
         return False, None
-    window = (5, 5)
+    # The tutorial's window (11, 11), but smaller for small squares, so that it doesn't
+    # reach into the neighbouring ones.
+    half = min(11, int(0.4 * min_spacing(corners)))
     zero_zone = (-1, -1)
-    # Window (5, 5) = 11x11 px, not the tutorial's (11, 11): a bigger window reaches
-    # into the neighbouring squares when they look small.
-    corners = cv.cornerSubPix(gray, corners, window, zero_zone, CRITERIA)
+    corners = cv.cornerSubPix(gray, corners, (half, half), zero_zone, CRITERIA)
     return True, corners
+
+
+def min_spacing(corners: MatLike) -> float:
+    """Return the smallest distance between neighbouring corners in px."""
+    cols, rows = PATTERN
+    grid = corners.reshape(rows, cols, 2)
+    along_rows = np.linalg.norm(np.diff(grid, axis=1), axis=2)
+    along_cols = np.linalg.norm(np.diff(grid, axis=0), axis=2)
+    return float(min(along_rows.min(), along_cols.min()))

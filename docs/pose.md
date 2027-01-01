@@ -4,4 +4,4 @@
 
 Keys: any key = next image, `c` = axis or cube, `s` = save to `data/single/left/pose/`, `q` or ESC = quit.
 
-Example: `img_000.png: rotation 30.0 deg, translation [ 68.4 -85.5 686.5] mm`. The first corner is 69 cm in front of the camera, 7 cm right of the lens axis and 9 cm above it (y points down). The rotation is 0° when the board faces the camera squarely with its first corner at the top left. These are the same `rvecs` and `tvecs` that `calibrateCamera` found for this image.
+Example: `img_000.png: rotation 24.8 deg, translation [  57.6 -137.7  664.3] mm`. The first corner is 66 cm in front of the camera, 6 cm right of the lens axis and 14 cm above it (y points down). The rotation is 0° when the board faces the camera squarely with its first corner at the top left. `make calibrate-left` saves almost the same pose for this image (`rvecs`, `tvecs`). The small difference: it uses the board's real shape, `pose` a flat one.

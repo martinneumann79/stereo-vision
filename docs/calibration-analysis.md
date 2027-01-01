@@ -2,7 +2,7 @@
 
 How to tell if a calibration is good, step by step. A small [re-projection error](https://docs.opencv.org/5.1.0/dc/dbb/tutorial_py_calibration.html) is not enough: it shows how well the model fits its own images, not whether its parameters are right. Example: on 2026-12-09, both cameras fit to 0.6 px, yet the baseline came out 18% too long.
 
-Before you start, run `make calibrate-left`, `make calibrate-right` and `make calibrate-stereo`, and measure the distance between the two lenses with a ruler (119 mm here). The good values are rough guides. The examples are the numbers of 2026-12-09.
+Before you start, run `make calibrate-left`, `make calibrate-right` and `make calibrate-stereo`, and measure the distance between the two lenses with a ruler (119 mm here). The good values are rough guides. The examples are the numbers of 2026-12-09, when `make calibrate-*` still assumed a flat board. It no longer does, so the same images now give other numbers: see the [result of 2026-12-31](#result-on-2026-12-31).
 
 Steps 2–6 and 8–10 use Python. Start `uv run python` in the project root and paste:
 
@@ -26,13 +26,14 @@ OBJP = board_points()
 `make calibrate-left` and `make calibrate-right` print the error per image, the RMS, the camera matrix and the distortion.
 
 - **RMS re-projection error:** below about 0.5 px, with no image far above the rest. Example: 0.63 and 0.62 px.
-- **fy / fx:** about 1.000, since the C270 has square pixels. Example: 1.012 and 1.028.
+- **Board:** less than about 1 mm from flat. Example (2026-12-31): 2.7 and 2.9 mm.
+- **fy / fx:** about 1.000, since the C270 has square pixels. Example: 1.012 and 1.028. Since 2026-12-31 it is always 1.
 - **Principal point (cx, cy):** within some tens of px of the image center (640, 360). Example: left (621, 274), 86 px above the center.
 - **fx of both cameras:** within about 1%, since they are the same model. Example: 1473 and 1363 px, 8% apart.
 
 ## 2. Single cameras: uncertainty and stability
 
-`cv.calibrateCameraExtended` also returns σ, the standard deviation of each parameter. Calibrating again without one image shows how much a single image moves the result.
+`cv.calibrateCameraExtended` also returns σ, the standard deviation of each parameter. Calibrating again without one image shows how much a single image moves the result. This still assumes a flat board, so fx differs from `make calibrate-left` as long as the board is bent.
 
 ```python
 left = corners_in(list_images(SINGLE_DIR / "left"))
@@ -172,7 +173,9 @@ rms, *_, R, T, _, _ = cv.stereoCalibrate(
 print(f"stereo: RMS {rms:.2f} px, baseline {np.linalg.norm(T):.1f} mm, T {T.ravel().round(1)}")
 ```
 
-Example: f 1388 and 1407 px, baseline 121.2 mm (+1.9%), T = (−120.6, −0.4, 11.8) mm. For the row error too, pass `np.eye(3), None, flags=SIMPLE` to `cv.calibrateCamera` in `calibrate.py` and repeat steps 1, 5 and 7: 0.65 px.
+Example: f 1388 and 1407 px, baseline 121.2 mm (+1.9%), T = (−120.6, −0.4, 11.8) mm. The row error of step 7 was 0.65 px with this model.
+
+Don't keep this model, though: the good result was luck. Calibrating 15 times with randomly drawn images (some twice, some not at all) turned T by about −25° to +17°. The method used since 2026-12-31 stays between about −1.1° and −0.6°.
 
 Why f matters so much: both cameras see the board at about the same size in pixels. A focal length 1% too short puts the board 1% closer, about 8 mm at 0.8 m, and turns T about 4° off the x axis.
 
@@ -187,17 +190,48 @@ for side in ("left", "right"):
     print(f"{side} camera on its stereo images alone: RMS {rms:.2f} px")
 ```
 
-Example: 1.55 and 1.67 px, against 0.72 and 0.76 px on the single-camera images (step 9). So the stereo images have noisy corners. The pair fits about as well (1.76 px, step 9), so the timing between the cameras is not the problem. Open question: was the board bent, moving while the camera read out its rows, or catching glare?
+Example: 1.55 and 1.67 px, against 0.72 and 0.76 px on the single-camera images (step 9). The pair fits about as well (1.76 px, step 9), so the timing between the cameras is not the main problem.
+
+Is the board bent? `cv.calibrateCameraRO` also finds its shape:
+
+```python
+from stereo_vision.calibrate import LENS_MODEL, flatness
+
+for side in ("left", "right"):
+    cs = corners_in(list_images(STEREO_DIR / side))
+    obj = [OBJP] * len(cs)
+    flat = cv.calibrateCamera(obj, cs, SIZE, np.eye(3), None, flags=LENS_MODEL)[0]
+    free, *_, board = cv.calibrateCameraRO(
+        obj, cs, SIZE, 8, np.eye(3), np.zeros(5), flags=LENS_MODEL
+    )
+    bend = flatness(board.reshape(-1, 3))
+    print(f"{side}: RMS {flat:.2f} px flat, {free:.2f} px bent by {bend:.1f} mm")
+```
+
+If the error drops a lot, it is bent. Example: from 1.55 to 0.19 px, with the paper arched by 4.5 mm.
 
 ## Result on 2026-12-09
 
-Not good. The main cause is the single-camera intrinsics (steps 1, 2 and 9), the second the noisy stereo images (step 10).
+Not good. The cause was the bent board: 2.7–2.9 mm in the single images, 4.5 mm in the stereo images. The calibration assumed a flat one, so the bend ended up in the focal lengths, p1, p2 and T.
 
 cv-calibration had the same failure: baseline +18.5%, T 20.8° off the x axis. The simpler model fixed it there too (+1.3%, rows 0.63 px), but new images fixed it for good: its final calibration keeps the full model, with f 1408 and 1412 px and a baseline of 119.1 mm.
 
+## Result on 2026-12-31
+
+The same images, but `make calibrate-*` now finds the board's shape and gives both cameras the same focal length (see [calibrate](calibrate.md)):
+
+| | 2026-12-09 | 2026-12-31 |
+|---|---|---|
+| Focal length, left and right | 1473 and 1363 px | 1439 and 1419 px |
+| Baseline (ruler: 119 mm) | 140.5 mm | 119.1 mm |
+| T off the x axis | 22.6° | 0.9° |
+| Turn of each camera | 23° | 1.1° |
+| Row error of the board corners | 2.64 px | 0.39 px |
+| Row error of the background (median, SIFT matches) | 21 px | 0.5 px |
+
+What is left is mostly hand motion: the rows of a whole pair are shifted by up to 0.75 px, because the cameras don't take their images at the same moment.
+
 Next:
 
-1. Quick fix: the simpler model of step 9.
-2. Retake the single-camera images with the board tilted both ways by 30–45°, at several distances (step 3).
-3. Retake the stereo pairs with the board flat, still and evenly lit.
-4. Calibrate again and repeat these steps.
+1. Retake all images with a flat board that leans on something (see [capture](capture.md#take-good-image-for-calibration)).
+2. Calibrate again and check: board below 1 mm, stereo RMS below 0.5 px, baseline 119 ± 2 mm, row error below 0.4 px.

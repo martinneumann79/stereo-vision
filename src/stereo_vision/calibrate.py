@@ -17,6 +17,8 @@ from stereo_vision.images import SINGLE_DIR, STEREO_DIR, list_images, list_pairs
 SINGLE_CALIBRATION_FILE = "single_calibration.npz"
 STEREO_CALIBRATION_FILE = "stereo_calibration.npz"
 MIN_IMAGES = 10  # the tutorial asks for at least 10
+# fx = fy and p1 = p2 = 0. Left free, they fitted the board's bend instead of the lens.
+LENS_MODEL = cv.CALIB_FIX_ASPECT_RATIO | cv.CALIB_ZERO_TANGENT_DIST
 
 
 def calibrate(camera: str) -> None:
@@ -42,8 +44,11 @@ def calibrate_camera(side: str) -> Path:
             names.append(path.name)
         else:
             print(f"{path.name}: no chessboard found, skipped")
-    if not names:
-        raise RuntimeError(f"The chessboard was not found in any image in {folder}/.")
+    if len(names) < 3:  # too few to find both the lens and the board's shape
+        raise RuntimeError(
+            f"The chessboard was found in {len(names)} image(s) in {folder}/, "
+            "at least 3 are needed."
+        )
     print(
         f"Chessboard found in {len(names)} of {len(images)} images "
         f"({size[0]}x{size[1]} px, squares {SQUARE_SIZE:g} mm)"
@@ -51,20 +56,29 @@ def calibrate_camera(side: str) -> Path:
     if len(names) < MIN_IMAGES:
         print(f"warning: use at least {MIN_IMAGES} images, or the result is unreliable")
 
-    ret, mtx, dist, rvecs, tvecs = cv.calibrateCamera(
-        objpoints, imgpoints, size, None, None
+    # RO ("release object") also finds the board's real shape: paper is never quite flat.
+    # The first and the top right corner stay in place, so they set the scale.
+    top_right = PATTERN[0] - 1
+    ret, mtx, dist, rvecs, tvecs, board = cv.calibrateCameraRO(
+        objpoints,
+        imgpoints,
+        size,
+        top_right,
+        np.eye(3),
+        np.zeros(5),
+        flags=LENS_MODEL,
     )
+    board = board.reshape(-1, 3)
 
     print("Re-projection error per image:")
     errors = []
-    for name, objp, corners, rvec, tvec in zip(
-        names, objpoints, imgpoints, rvecs, tvecs
-    ):
-        projected, _ = cv.projectPoints(objp, rvec, tvec, mtx, dist)
+    for name, corners, rvec, tvec in zip(names, imgpoints, rvecs, tvecs):
+        projected, _ = cv.projectPoints(board, rvec, tvec, mtx, dist)
         error = cv.norm(corners, projected.reshape(corners.shape), cv.NORM_L2SQR)
         errors.append(np.sqrt(error / len(corners)))
         print(f"  {name}  {errors[-1]:.2f} px")
     print(f"RMS re-projection error: {ret:.2f} px")
+    print(f"Board: {flatness(board):.1f} mm from flat")
     print("Camera matrix (px):")
     print(np.array2string(mtx, precision=1, suppress_small=True))
     print("Distortion coefficients (k1 k2 p1 p2 k3):")
@@ -77,6 +91,7 @@ def calibrate_camera(side: str) -> Path:
         dist=dist,
         rvecs=rvecs,
         tvecs=tvecs,
+        board=board,
         size=np.array(size),
         rms=ret,
         names=np.array(names),
@@ -117,6 +132,12 @@ def calibrate_stereo() -> Path:
     print(f"Chessboard found in both images of {len(names)} of {len(pairs)} pairs")
     if len(names) < MIN_IMAGES:
         print(f"warning: use at least {MIN_IMAGES} pairs, or the result is unreliable")
+
+    # Same camera model, so one focal length for both: 1% apart tilts T by 4-5 deg.
+    f_l, f_r = mtx_l[0, 0], mtx_r[0, 0]
+    for mtx in (mtx_l, mtx_r):
+        mtx[0, 0] = mtx[1, 1] = (f_l + f_r) / 2
+    print(f"Focal length: left {f_l:.0f} px, right {f_r:.0f} px, both set to the mean")
 
     # R and T are output only. perViewErrors=None also returns each pair's error.
     ret, _, _, _, _, R, T, E, F, errors = cv.stereoCalibrate(
@@ -209,6 +230,13 @@ def board_points() -> np.ndarray:
     objp = np.zeros((cols * rows, 3), np.float32)
     objp[:, :2] = np.mgrid[0:cols, 0:rows].T.reshape(-1, 2) * SQUARE_SIZE
     return objp
+
+
+def flatness(board: np.ndarray) -> float:
+    """Return how thick a flat box around the corners must be, in mm (0 = flat)."""
+    centered = board - board.mean(axis=0)
+    normal = np.linalg.svd(centered)[2][2]  # the direction they vary least in
+    return float(np.ptp(centered @ normal))
 
 
 def corners_in(paths: list[Path], size: tuple[int, int] = FRAME_SIZE) -> list[MatLike]:
