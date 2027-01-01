@@ -3,6 +3,7 @@ import argparse
 from stereo_vision.analyze_calibration import analyze_calibration
 from stereo_vision.calibrate import calibrate
 from stereo_vision.capture import capture
+from stereo_vision.heatmap import heatmap
 from stereo_vision.pose import pose
 from stereo_vision.rectify import rectify
 
@@ -53,12 +54,20 @@ def main() -> None:
     )
     rectify_cmd.set_defaults(func=rectify)
 
+    heatmap_cmd = commands.add_parser(
+        "heatmap", help="Show a live heatmap of the depth, from both cameras."
+    )
+    heatmap_cmd.set_defaults(func=heatmap)
+
     args = parser.parse_args()
     if args.command is None:
         parser.print_help()
         return
     try:
-        args.func(args.camera)
+        if "camera" in args:
+            args.func(args.camera)
+        else:
+            args.func()
     except (RuntimeError, OSError) as e:
         # One line instead of a traceback, e.g. when a camera is not plugged in.
         raise SystemExit(f"error: {e}") from e

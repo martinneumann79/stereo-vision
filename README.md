@@ -4,6 +4,7 @@ Stereo vision, including
 - [calibrate](docs/calibrate.md) (find each camera's intrinsics and lens distortion, and how the right camera is rotated and shifted relative to the left)
 - [pose](docs/pose.md) (find where the chessboard is and how it is turned, and draw a 3D axis on it)
 - [rectify](docs/rectify.md) (undistort and warp both images so matching points lie on the same row)
+- [heatmap](docs/heatmap.md) (show the depth live, as colors)
 - [disparity](docs/disparity.md) (calculate the sideways shift of each pixel between the images)
 - [depth map](docs/depth-map.md) (convert disparity to depth, the distance along the camera's viewing direction)
 - [point cloud](docs/point-cloud.md) (turn each depth-map pixel into a 3D point using the intrinsics)
@@ -69,6 +70,12 @@ Rectify the image pairs, so that matching points lie on the same row. `rectify-s
 ```bash
 make rectify-stereo
 make rectify-scene
+```
+
+### Heatmap
+Show the depth live as a heatmap: red = near, blue = far, black = no depth. It uses both cameras and the results of `calibrate-stereo`:
+```bash
+make heatmap
 ```
 
 ### Disparity

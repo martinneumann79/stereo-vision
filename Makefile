@@ -6,6 +6,7 @@ CLI := uv run stereo-vision
 .PHONY: analyze-calibration-left analyze-calibration-right analyze-calibration-stereo
 .PHONY: pose-left pose-right
 .PHONY: rectify-stereo rectify-scene
+.PHONY: heatmap
 
 sync:
 	uv sync
@@ -59,3 +60,7 @@ rectify-stereo:
 
 rectify-scene:
 	$(CLI) rectify scene
+
+# Heatmap
+heatmap:
+	$(CLI) heatmap

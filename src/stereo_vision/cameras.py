@@ -1,5 +1,7 @@
 """Open the left and right cameras and read frames from them."""
 
+import threading
+
 import cv2 as cv
 from cv2.typing import MatLike
 
@@ -66,3 +68,42 @@ def read_frames(caps: list[cv.VideoCapture]) -> list[MatLike]:
 def time_offset(cap_l: cv.VideoCapture, cap_r: cv.VideoCapture) -> float:
     """Return the left frame's timestamp minus the right one's, in ms."""
     return cap_l.get(cv.CAP_PROP_POS_MSEC) - cap_r.get(cv.CAP_PROP_POS_MSEC)
+
+
+class LiveCamera:
+    """Read a camera in its own thread and keep only the newest frame."""
+
+    def __init__(self, side: str) -> None:
+        self.cap = open_camera(side)
+        # Ask now: from here on, only the thread uses the camera.
+        self.size, self.mode = frame_size(self.cap), video_mode(self.cap)
+        self.newest: tuple[MatLike, float] | None = None
+        self.running = True
+        self.changed = threading.Condition()
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def _run(self) -> None:
+        while self.running:
+            ok, frame = self.cap.read()
+            with self.changed:
+                if ok:
+                    self.newest = frame, self.cap.get(cv.CAP_PROP_POS_MSEC)
+                else:
+                    self.running = False
+                self.changed.notify()
+
+    def read(self) -> tuple[MatLike, float]:
+        """Wait for a new frame, return it and its timestamp in ms."""
+        with self.changed:
+            self.changed.wait_for(lambda: self.newest or not self.running)
+            if self.newest is None:
+                raise RuntimeError("A camera did not deliver a frame.")
+            newest, self.newest = self.newest, None
+        return newest
+
+    def close(self) -> None:
+        """Stop the thread and release the camera."""
+        self.running = False
+        self.thread.join()
+        self.cap.release()
