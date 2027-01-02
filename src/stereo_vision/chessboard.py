@@ -7,7 +7,7 @@ import numpy as np
 from cv2.typing import MatLike
 
 PATTERN = (9, 6)  # inner corners (columns, rows) of OpenCV's pattern.png
-SQUARE_SIZE = 25.0  # mm, measured on the printout
+SQUARE_SIZE = 19.7  # mm, on the iPad's screen
 # + FAST_CHECK: gives up early without a board, so the preview doesn't stall.
 FLAGS = (
     cv.CALIB_CB_ADAPTIVE_THRESH + cv.CALIB_CB_NORMALIZE_IMAGE + cv.CALIB_CB_FAST_CHECK

@@ -231,7 +231,20 @@ The same images, but `make calibrate-*` now finds the board's shape and gives bo
 
 What is left is mostly hand motion: the rows of a whole pair are shifted by up to 0.75 px, because the cameras don't take their images at the same moment.
 
-Next:
+## Result on 2027-01-02
 
-1. Retake all images with a flat board that leans on something (see [capture](capture.md#take-good-image-for-calibration)).
-2. Calibrate again and check: board below 1 mm, stereo RMS below 0.5 px, baseline 119 ± 2 mm, row error below 0.4 px.
+Good. New images with the pattern on an iPad, and `SQUARE_SIZE = 19.7`. With 20 mm, the baseline came out at 121.4 mm, because it grows directly with the square size.
+
+| | 2026-12-31 | 2027-01-02 |
+|---|---|---|
+| Board from flat | 2.7–4.5 mm | 0.2 mm |
+| Focal length, left and right | 1439 and 1419 px | 1422 and 1437 px |
+| Stereo RMS | 1.71 px | 0.23 px |
+| Baseline (ruler: 119 mm) | 119.1 mm | 119.5 mm |
+| T off the x axis | 0.9° | 0.7° |
+| Row error of the board corners | 0.39 px | 0.32 px |
+
+Still open:
+
+- A distance of 1 m, checked with a tape measure ([step 8](#8-stereo-distance-by-tape-measure)).
+- The rows at 2–3 m, only roughly checked so far: about 0.5 px off, from few matches. Pairs at 1–1.5 m would help.
